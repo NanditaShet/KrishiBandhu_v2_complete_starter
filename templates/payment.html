@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="card">
+
+    <h1>Secure Payment</h1>
+
+    <p>
+        Order #{{ order.id }} · ₹{{ order.total_amount }}
+    </p>
+
+    <!-- Server data -->
+    <div
+        id="paymentData"
+        data-key-id="{{ key_id }}"
+        data-amount="{{ (order.total_amount * 100)|int }}"
+        data-order-id="{{ order.payment_order_id }}"
+        data-db-order-id="{{ order.id }}"
+        data-verify-url="{{ url_for('payment_verify') }}"
+        data-orders-url="{{ url_for('orders') }}">
+    </div>
+
+    <button id="pay" class="btn">
+        Pay with Razorpay
+    </button>
+
+    <p id="paymentStatus"></p>
+
+</div>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
+<script>
+
+    const paymentData = document.getElementById("paymentData");
+
+    const payButton = document.getElementById("pay");
+
+    const paymentStatus =
+        document.getElementById("paymentStatus");
+
+    const data = paymentData.dataset;
+
+
+    payButton.onclick = function () {
+
+        payButton.disabled = true;
+
+        paymentStatus.textContent =
+            "Opening payment...";
+
+
+        const options = {
+
+            key: data.keyId,
+
+            amount: Number(data.amount),
+
+            currency: "INR",
+
+            name: "KrishiBandhu",
+
+            description: "Agricultural order",
+
+            order_id: data.orderId,
+
+
+            handler: function (response) {
+
+                paymentStatus.textContent =
+                    "Verifying payment...";
+
+
+                fetch(data.verifyUrl, {
+
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+
+                    body: JSON.stringify({
+
+                        order_id: Number(data.dbOrderId),
+
+                        razorpay_order_id:
+                            response.razorpay_order_id,
+
+                        razorpay_payment_id:
+                            response.razorpay_payment_id,
+
+                        razorpay_signature:
+                            response.razorpay_signature
+
+                    })
+
+                })
+
+                .then(function (res) {
+                    return res.json();
+                })
+
+                .then(function (result) {
+
+                    if (result.ok) {
+
+                        paymentStatus.textContent =
+                            "Payment successful!";
+
+                        window.location.href =
+                            result.redirect;
+
+                    } else {
+
+                        paymentStatus.textContent =
+                            "Payment verification failed.";
+
+                        payButton.disabled = false;
+                    }
+
+                })
+
+                .catch(function (error) {
+
+                    console.error(error);
+
+                    paymentStatus.textContent =
+                        "Payment verification failed.";
+
+                    payButton.disabled = false;
+
+                });
+
+            },
+
+
+            modal: {
+
+                ondismiss: function () {
+
+                    payButton.disabled = false;
+
+                    paymentStatus.textContent =
+                        "Payment cancelled.";
+
+                }
+
+            }
+
+        };
+
+
+        const razorpay =
+            new Razorpay(options);
+
+
+        razorpay.on(
+            "payment.failed",
+            function (response) {
+
+                console.error(response.error);
+
+                paymentStatus.textContent =
+                    "Payment failed. Please try again.";
+
+                payButton.disabled = false;
+
+            }
+        );
+
+
+        razorpay.open();
+
+    };
+
+</script>
+
+{% endblock %}

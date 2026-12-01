@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>KrishiBandhu</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+{% if current_user and request.endpoint not in ['home', 'login', 'register'] %}
+
+    <!-- SIDEBAR — ONLY AFTER LOGIN -->
+    <aside class="sidebar">
+
+        <div class="brand">
+            🌾 KrishiBandhu
+        </div>
+
+        <nav class="side-nav">
+
+            <a href="{{ url_for('dashboard') }}">
+                🏠 Dashboard
+            </a>
+
+            <a href="{{ url_for('weather') }}">
+                🌦️ Weather
+            </a>
+
+            <a href="{{ url_for('market') }}">
+                📊 Market
+            </a>
+
+            <a href="{{ url_for('schemes') }}">
+                📋 Schemes
+            </a>
+
+            {% if current_user.role == 'farmer' %}
+
+                <a href="{{ url_for('crop_health') }}">
+                    🌿 Crop Health
+                </a>
+
+                <a href="{{ url_for('experts') }}">
+                    👨‍🔬 Experts
+                </a>
+
+                <a href="{{ url_for('products') }}">
+                    📦 Products
+                </a>
+
+                <a href="{{ url_for('new_product') }}">
+                    💰 Sell Crop
+                </a>
+
+                <a href="{{ url_for('farmer_orders') }}">
+                    🛒 Orders
+                </a>
+
+            {% elif current_user.role == 'customer' %}
+
+                <a href="{{ url_for('products') }}">
+                    🛍️ Products
+                </a>
+
+                <a href="{{ url_for('orders') }}">
+                    🛒 My Purchases
+                </a>
+
+            {% endif %}
+
+            <a href="{{ url_for('profile') }}">
+                👤 Profile
+            </a>
+
+        </nav>
+
+        <div class="sidebar-bottom">
+
+            <a href="{{ url_for('logout') }}" class="logout">
+                🚪 Logout
+            </a>
+
+        </div>
+
+    </aside>
+
+    <main class="app-main">
+
+{% else %}
+
+    <!-- BEFORE LOGIN — NO SIDEBAR -->
+    <header class="public-header">
+
+        <div class="brand">
+            🌾 KrishiBandhu
+        </div>
+
+        <select id="language"
+                onchange="setLanguage(this.value)">
+            <option value="en">English</option>
+            <option value="kn">ಕನ್ನಡ</option>
+        </select>
+
+    </header>
+
+    <main class="public-main">
+
+{% endif %}
+
+
+    <!-- FLASH MESSAGES -->
+    {% with messages = get_flashed_messages() %}
+
+        {% if messages %}
+
+            <div class="flash-container">
+
+                {% for message in messages %}
+
+                    <div class="flash">
+                        {{ message }}
+                    </div>
+
+                {% endfor %}
+
+            </div>
+
+        {% endif %}
+
+    {% endwith %}
+
+
+    <!-- PAGE CONTENT -->
+    {% block content %}{% endblock %}
+
+</main>
+
+
+<script src="{{ url_for('static', filename='language.js') }}"></script>
+
+</body>
+</html>

@@ -1,0 +1,439 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<style>
+    .schemes-page {
+        background: #f4f8f3;
+        color: #24352b;
+        min-height: 100vh;
+        padding-bottom: 30px;
+        font-family: Arial, sans-serif;
+    }
+
+    .schemes-page * {
+        box-sizing: border-box;
+    }
+
+    .schemes-page .schemes-header {
+        background: white;
+        padding: 30px 5%;
+        border-bottom: 1px solid #e3ebe3;
+    }
+
+    .schemes-page .schemes-header h1 {
+        font-size: 30px;
+        color: #176b37;
+        margin-bottom: 12px;
+    }
+
+    .schemes-page .schemes-header p {
+        line-height: 1.7;
+        max-width: 750px;
+        color: #59665d;
+        margin-top: 15px;
+    }
+
+    .schemes-page .language-switch {
+        display: flex;
+        gap: 10px;
+        margin-top: 15px;
+    }
+
+    .schemes-page .container {
+        width: 90%;
+        max-width: 1200px;
+        margin: 30px auto;
+    }
+
+    .schemes-page .search-box {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 25px;
+    }
+
+    .schemes-page .search-box input {
+        flex: 1;
+        min-width: 0;
+        padding: 13px;
+        border: 1px solid #ccd8ce;
+        border-radius: 8px;
+        font-size: 15px;
+    }
+
+    .schemes-page button,
+    .schemes-page .btn {
+        background: #198044;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        padding: 12px 18px;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-block;
+        font-size: 14px;
+        font-weight: bold;
+    }
+
+    .schemes-page .scheme-card {
+        background: white;
+        border-radius: 13px;
+        padding: 24px;
+        margin-bottom: 22px;
+        box-shadow: 0 3px 14px rgba(0,0,0,.06);
+        border: 1px solid #e3ebe3;
+    }
+
+    .schemes-page .scheme-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .schemes-page .scheme-card h2 {
+        color: #176b37;
+        font-size: 22px;
+    }
+
+    .schemes-page .tag {
+        background: #e3f4e7;
+        color: #176b37;
+        padding: 7px 12px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: bold;
+    }
+
+    .schemes-page .scheme-card p {
+        margin: 14px 0;
+        line-height: 1.6;
+        color: #59665d;
+    }
+
+    .schemes-page .details {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+        margin-top: 20px;
+    }
+
+    .schemes-page .detail-box {
+        background: #f7faf7;
+        padding: 17px;
+        border-radius: 9px;
+    }
+
+    .schemes-page .detail-box h3 {
+        color: #205c34;
+        margin-bottom: 12px;
+        font-size: 16px;
+    }
+
+    .schemes-page ul,
+    .schemes-page ol {
+        padding-left: 22px;
+        line-height: 1.9;
+        color: #46534a;
+    }
+
+    .schemes-page .benefit {
+        background: #edf8ee;
+        padding: 13px;
+        border-radius: 8px;
+        margin-top: 14px;
+        color: #176b37;
+        line-height: 1.6;
+    }
+
+    .schemes-page .actions {
+        margin-top: 20px;
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    .schemes-page .official {
+        background: #176b37;
+    }
+
+    .schemes-page .no-results {
+        background: white;
+        padding: 30px;
+        text-align: center;
+        border-radius: 12px;
+    }
+
+    .schemes-page .notice {
+        background: #fff8e7;
+        border-left: 4px solid #e4a72d;
+        padding: 15px;
+        margin-top: 25px;
+        line-height: 1.6;
+        color: #72551b;
+    }
+
+    @media(max-width: 700px) {
+        .schemes-page .details {
+            grid-template-columns: 1fr;
+        }
+
+        .schemes-page .schemes-header h1 {
+            font-size: 25px;
+        }
+
+        .schemes-page .search-box {
+            flex-direction: column;
+        }
+
+        .schemes-page .search-box button {
+            width: 100%;
+        }
+
+        .schemes-page .container {
+            width: 95%;
+        }
+    }
+</style>
+
+<div class="schemes-page">
+
+    <!-- RIGHT SIDE: GOVERNMENT SCHEMES -->
+
+    <section class="schemes-header">
+
+        <h1>
+            {% if language == 'kn' %}
+                ರೈತರಿಗಾಗಿ ಸರ್ಕಾರಿ ಯೋಜನೆಗಳು
+            {% else %}
+                Government Schemes for Farmers
+            {% endif %}
+        </h1>
+
+        <div class="language-switch">
+
+            <a href="{{ url_for('schemes', lang='en', search=search) }}"
+               class="btn">
+                English
+            </a>
+
+            <a href="{{ url_for('schemes', lang='kn', search=search) }}"
+               class="btn">
+                ಕನ್ನಡ
+            </a>
+
+        </div>
+
+        <p>
+            {% if language == 'kn' %}
+                ಸರ್ಕಾರಿ ಯೋಜನೆಗಳು, ಕೃಷಿ ಸಬ್ಸಿಡಿಗಳು, ಬೆಳೆ ವಿಮೆ ಮತ್ತು ರೈತ ಸೇವೆಗಳ ಬಗ್ಗೆ ತಿಳಿದುಕೊಳ್ಳಿ.
+                ನಿಮ್ಮ ಅರ್ಹತೆಯನ್ನು ಪರಿಶೀಲಿಸಿ, ಅಗತ್ಯ ದಾಖಲೆಗಳನ್ನು ಸಿದ್ಧಪಡಿಸಿ ಮತ್ತು ಅಧಿಕೃತ ಸರ್ಕಾರಿ ವೆಬ್‌ಸೈಟ್ ಮೂಲಕ ಅರ್ಜಿ ಸಲ್ಲಿಸಿ.
+            {% else %}
+                Discover government schemes, agricultural subsidies,
+                crop insurance and farmer services.
+                Check eligibility, prepare your documents and visit
+                official government websites to apply.
+            {% endif %}
+        </p>
+
+    </section>
+
+    <main class="container">
+
+        <!-- SEARCH -->
+
+        <form class="search-box"
+              method="GET"
+              action="{{ url_for('schemes') }}">
+
+            <input type="hidden"
+                   name="lang"
+                   value="{{ language }}">
+
+            <input
+                type="text"
+                name="search"
+                placeholder="{% if language == 'kn' %}ಯೋಜನೆಗಳನ್ನು ಹುಡುಕಿ...{% else %}Search schemes, insurance, subsidy...{% endif %}"
+                value="{{ search }}"
+            >
+
+            <button type="submit">
+                {% if language == 'kn' %}
+                    ಯೋಜನೆಗಳನ್ನು ಹುಡುಕಿ
+                {% else %}
+                    Search Schemes
+                {% endif %}
+            </button>
+
+        </form>
+
+        <!-- SCHEME CARDS -->
+
+        {% if schemes %}
+
+            {% for scheme in schemes %}
+
+            <article class="scheme-card">
+
+                <div class="scheme-top">
+                    <h2>{{ scheme.name }}</h2>
+                    <span class="tag">{{ scheme.label }}</span>
+                </div>
+
+                <p>{{ scheme.description }}</p>
+
+                <span class="tag">{{ scheme.category }}</span>
+
+                <div class="benefit">
+
+                    <strong>
+                        {% if language == 'kn' %}
+                            ಪ್ರಯೋಜನಗಳು:
+                        {% else %}
+                            Benefits:
+                        {% endif %}
+                    </strong>
+
+                    {{ scheme.benefits }}
+
+                </div>
+
+                <div class="details">
+
+                    <div class="detail-box">
+
+                        <h3>
+                            👨‍🌾
+                            {% if language == 'kn' %}
+                                ಅರ್ಹತೆ
+                            {% else %}
+                                Eligibility
+                            {% endif %}
+                        </h3>
+
+                        <ul>
+                            {% for item in scheme.eligibility %}
+                                <li>{{ item }}</li>
+                            {% endfor %}
+                        </ul>
+
+                    </div>
+
+                    <div class="detail-box">
+
+                        <h3>
+                            📄
+                            {% if language == 'kn' %}
+                                ಅಗತ್ಯ ದಾಖಲೆಗಳು
+                            {% else %}
+                                Documents Required
+                            {% endif %}
+                        </h3>
+
+                        <ul>
+                            {% for doc in scheme.documents %}
+                                <li>{{ doc }}</li>
+                            {% endfor %}
+                        </ul>
+
+                    </div>
+
+                    <div class="detail-box">
+
+                        <h3>
+                            📝
+                            {% if language == 'kn' %}
+                                ಅರ್ಜಿ ಸಲ್ಲಿಸುವ ವಿಧಾನ
+                            {% else %}
+                                How to Apply
+                            {% endif %}
+                        </h3>
+
+                        <ol>
+                            {% for step in scheme.steps %}
+                                <li>{{ step }}</li>
+                            {% endfor %}
+                        </ol>
+
+                    </div>
+
+                </div>
+
+                <div class="actions">
+
+                    <a class="btn official"
+                       href="{{ scheme.official_url }}"
+                       target="_blank"
+                       rel="noopener noreferrer">
+
+                        {% if language == 'kn' %}
+                            ಅಧಿಕೃತ ವೆಬ್‌ಸೈಟ್‌ಗೆ ಭೇಟಿ ನೀಡಿ ↗
+                        {% else %}
+                            Visit Official Website ↗
+                        {% endif %}
+
+                    </a>
+
+                </div>
+
+            </article>
+
+            {% endfor %}
+
+        {% else %}
+
+            <div class="no-results">
+
+                <h2>
+                    {% if language == 'kn' %}
+                        ಯಾವುದೇ ಯೋಜನೆಗಳು ಕಂಡುಬಂದಿಲ್ಲ
+                    {% else %}
+                        No schemes found
+                    {% endif %}
+                </h2>
+
+                <p>
+                    {% if language == 'kn' %}
+                        ಬೇರೆ ಯೋಜನೆಯ ಹೆಸರಿನಿಂದ ಹುಡುಕಿ.
+                    {% else %}
+                        Try searching with another scheme name or category.
+                    {% endif %}
+                </p>
+
+            </div>
+
+        {% endif %}
+
+        <!-- IMPORTANT NOTICE -->
+
+        <div class="notice">
+
+            <strong>
+                {% if language == 'kn' %}
+                    ಪ್ರಮುಖ ಸೂಚನೆ:
+                {% else %}
+                    Important:
+                {% endif %}
+            </strong>
+
+            {% if language == 'kn' %}
+                KushiBandhu ಯೋಜನೆಗಳ ಮಾಹಿತಿ ಮತ್ತು ದಾಖಲೆಗಳ ಸಿದ್ಧತೆಗಾಗಿ ಮಾರ್ಗದರ್ಶನ ನೀಡುತ್ತದೆ.
+                ಅಂತಿಮ ಅರ್ಹತೆ ಮತ್ತು ಪ್ರಯೋಜನಗಳನ್ನು ಸಂಬಂಧಿಸಿದ ಸರ್ಕಾರಿ ಇಲಾಖೆ ನಿರ್ಧರಿಸುತ್ತದೆ.
+                ಅಧಿಕೃತ ವೆಬ್‌ಸೈಟ್‌ನಲ್ಲಿ ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.
+            {% else %}
+                KushiBandhu provides scheme information and document
+                preparation guidance. Final eligibility, benefits,
+                deadlines and document requirements are decided by
+                the respective government department.
+                Always verify details on the official website.
+            {% endif %}
+
+        </div>
+
+    </main>
+
+</div>
+
+{% endblock %}

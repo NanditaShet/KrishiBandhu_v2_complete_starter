@@ -1,0 +1,395 @@
+/* =========================
+   GLOBAL
+========================= */
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: #f5f7f5;
+    color: #173b2a;
+}
+
+a {
+    text-decoration: none;
+}
+
+
+/* =========================
+   SIDEBAR
+========================= */
+
+.sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 250px;
+    height: 100vh;
+
+    background: #0d472f;
+    color: white;
+
+    display: flex;
+    flex-direction: column;
+
+    padding: 24px 16px;
+    z-index: 1000;
+}
+
+.brand {
+    font-size: 22px;
+    font-weight: 700;
+    padding: 8px 12px 28px;
+    color: white;
+}
+
+.side-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.side-nav a {
+    display: flex;
+    align-items: center;
+
+    padding: 13px 15px;
+
+    border-radius: 10px;
+
+    color: #e9f5ed;
+    font-size: 15px;
+
+    transition: 0.2s;
+}
+
+.side-nav a:hover {
+    background: #17633f;
+    color: white;
+}
+
+.sidebar-bottom {
+    margin-top: auto;
+}
+
+.logout {
+    display: block;
+    padding: 13px 15px;
+
+    border-radius: 10px;
+
+    color: #ffdede;
+    font-size: 15px;
+}
+
+.logout:hover {
+    background: #7b2929;
+    color: white;
+}
+
+
+/* =========================
+   MAIN CONTENT
+========================= */
+
+.app-main {
+    margin-left: 250px;
+    min-height: 100vh;
+    padding: 40px;
+}
+
+.public-main {
+    min-height: 100vh;
+    padding: 40px;
+}
+
+
+/* =========================
+   PUBLIC HEADER
+========================= */
+
+.public-header {
+    height: 70px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    padding: 0 35px;
+
+    background: #0d472f;
+    color: white;
+}
+
+.public-header .brand {
+    padding: 0;
+}
+
+
+/* =========================
+   HERO
+========================= */
+
+.hero {
+    max-width: 1200px;
+    margin: 70px auto;
+    text-align: center;
+}
+
+.hero h1 {
+    font-size: 42px;
+    margin-bottom: 10px;
+}
+
+.hero p {
+    font-size: 18px;
+    color: #65756b;
+    margin-bottom: 40px;
+}
+
+
+/* =========================
+   GRID
+========================= */
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 25px;
+
+    max-width: 1100px;
+    margin: auto;
+}
+
+
+/* =========================
+   CARDS
+========================= */
+
+.card {
+    background: white;
+
+    border-radius: 18px;
+
+    padding: 28px;
+
+    box-shadow:
+        0 8px 30px rgba(0, 0, 0, 0.08);
+}
+
+.center {
+    text-align: center;
+}
+
+.icon {
+    font-size: 48px;
+    margin-bottom: 15px;
+}
+
+.card h1,
+.card h2 {
+    color: #173b2a;
+}
+
+
+/* =========================
+   BUTTON
+========================= */
+
+.btn {
+    display: inline-block;
+
+    background: #2f9e44;
+    color: white;
+
+    border: none;
+    border-radius: 9px;
+
+    padding: 12px 25px;
+
+    font-size: 15px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    margin: 8px 4px;
+}
+
+.btn:hover {
+    background: #267d37;
+}
+
+.btn.secondary {
+    background: #eef5f0;
+    color: #173b2a;
+    border: 1px solid #b9dfc3;
+}
+
+.btn.secondary:hover {
+    background: #dcece1;
+}
+
+.btn.recording {
+    background: #c92a2a;
+    color: white;
+    border-color: #c92a2a;
+}
+
+.btn.recording:hover {
+    background: #a61e1e;
+}
+
+.btn:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.voice-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.speech-status {
+    margin: 4px 0 16px;
+    font-size: 14px;
+    color: #17633f;
+    min-height: 20px;
+}
+
+.speech-status.error {
+    color: #b02a37;
+}
+
+.link {
+    display: block;
+
+    margin-top: 10px;
+
+    color: #2f8f46;
+    text-decoration: underline;
+}
+
+
+/* =========================
+   FLASH MESSAGE
+========================= */
+
+.flash-container {
+    max-width: 900px;
+    margin: 0 auto 20px;
+}
+
+.flash {
+    background: #e7f6eb;
+    color: #17633f;
+
+    border: 1px solid #b9dfc3;
+
+    border-radius: 10px;
+
+    padding: 12px 16px;
+
+    margin-bottom: 10px;
+}
+
+
+/* =========================
+   FORMS
+========================= */
+
+input,
+textarea,
+select {
+    width: 100%;
+
+    padding: 12px 14px;
+
+    margin-top: 6px;
+    margin-bottom: 18px;
+
+    border: 1px solid #ccd8cf;
+    border-radius: 9px;
+
+    font-size: 15px;
+
+    background: white;
+}
+
+textarea {
+    min-height: 100px;
+    resize: vertical;
+}
+
+label {
+    display: block;
+
+    font-weight: 600;
+    margin-top: 10px;
+}
+
+
+/* =========================
+   RESPONSIVE
+========================= */
+
+@media (max-width: 900px) {
+
+    .sidebar {
+        width: 210px;
+    }
+
+    .app-main {
+        margin-left: 210px;
+        padding: 25px;
+    }
+
+    .grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+@media (max-width: 650px) {
+
+    .sidebar {
+        position: relative;
+
+        width: 100%;
+        height: auto;
+    }
+
+    .side-nav {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+
+    .sidebar-bottom {
+        margin-top: 15px;
+    }
+
+    .app-main {
+        margin-left: 0;
+        padding: 20px;
+    }
+
+    .public-main {
+        padding: 20px;
+    }
+
+    .hero {
+        margin: 35px auto;
+    }
+
+    .hero h1 {
+        font-size: 32px;
+    }
+}

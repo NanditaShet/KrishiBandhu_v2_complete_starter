@@ -1,0 +1,567 @@
+
+{% extends "base.html" %}
+{% block content %}
+<div class="auth card">
+    <h1>AI Crop Health Check</h1>
+    <form method="post" enctype="multipart/form-data">
+
+        <input type="hidden" name="language" id="appLanguage">
+
+        <label>Crop</label>
+        <input name="crop" value="{{ profile.crop if profile else '' }}" required>
+
+        <label>Crop image</label>
+        <input name="image" type="file" accept="image/png,image/jpeg,image/webp" required>
+
+        <label>Voice description</label>
+        <textarea name="voice" id="voiceText" placeholder="Speak about the problem with your crop..."></textarea>
+
+        <div class="voice-controls">
+            <button type="button" class="btn secondary" id="speakBtn" onclick="startSpeech()">🎤 <span id="speakBtnLabel">Speak</span></button>
+            <button type="button" class="btn secondary" id="recordFallbackBtn" style="display:none;" onclick="useAudioRecorder()">🎙️ <span id="recordFallbackLabel">Record audio instead</span></button>
+        </div>
+        <p id="speechStatus" class="speech-status" aria-live="polite"></p>
+
+        <label>Description</label>
+        <textarea name="description" placeholder="Describe the symptoms if needed..."></textarea>
+
+        <button type="submit" class="btn">Analyze Crop</button>
+    </form>
+</div>
+
+<script>
+const speechState = {
+    mode: "idle", // "idle" | "speech" | "recorder" | "transcribing"
+    activeRecognition: null,
+    mediaRecorder: null,
+    mediaStream: null,
+    audioChunks: [],
+    recordTimer: null,
+    baseText: "",
+    hadError: false,
+    gotFinalResult: false,
+    stoppedByUser: false,
+    forceMediaRecorder: false
+};
+
+const SPEECH_MESSAGES = {
+    en: {
+        speak: "Speak",
+        stop: "Stop",
+        recordFallback: "Record audio instead",
+        listening: "🎙️ Listening... Speak now (click Stop when done).",
+        recording: "🎙️ Recording audio... Speak now, then click Stop.",
+        transcribing: "⏳ Converting speech to text...",
+        done: "✅ Voice converted to text.",
+        ready: "🎤 Ready. Click Speak to try again.",
+        insecureOrigin: "❌ Microphone access requires http://127.0.0.1:5000, http://localhost:5000, or HTTPS.",
+        unsupported: "❌ Microphone recording is not supported in this browser. Please type your description.",
+        permissionDenied: "❌ Microphone permission denied. Allow microphone access in your browser address bar and Windows Privacy settings.",
+        noMicrophone: "❌ No microphone detected or audio input unavailable. Check your microphone connection and Windows Sound settings.",
+        micBusy: "❌ Microphone is busy or unavailable in another application.",
+        noSpeech: "⚠️ No speech detected. Please speak closer to the microphone and try again.",
+        speechError: "❌ Could not recognize your voice.",
+        transcribeFailed: "❌ Could not transcribe audio. Please try again or type your description."
+    },
+    kn: {
+        speak: "ಮಾತನಾಡಿ",
+        stop: "ನಿಲ್ಲಿಸಿ",
+        recordFallback: "ಬದಲಿಗೆ ಆಡಿಯೋ ರೆಕಾರ್ಡ್ ಮಾಡಿ",
+        listening: "🎙️ ಆಲಿಸಲಾಗುತ್ತಿದೆ... ಈಗ ಮಾತನಾಡಿ (ಮುಗಿದ ನಂತರ ನಿಲ್ಲಿಸಿ ಒತ್ತಿರಿ).",
+        recording: "🎙️ ಧ್ವನಿ ರೆಕಾರ್ಡ್ ಆಗುತ್ತಿದೆ... ಮಾತನಾಡಿದ ನಂತರ ನಿಲ್ಲಿಸಿ ಒತ್ತಿರಿ.",
+        transcribing: "⏳ ಧ್ವನಿಯನ್ನು ಪಠ್ಯಕ್ಕೆ ಪರಿವರ್ತಿಸಲಾಗುತ್ತಿದೆ...",
+        done: "✅ ಧ್ವನಿಯನ್ನು ಪಠ್ಯಕ್ಕೆ ಪರಿವರ್ತಿಸಲಾಗಿದೆ.",
+        ready: "🎤 ಸಿದ್ಧವಾಗಿದೆ. ಮತ್ತೆ ಮಾತನಾಡಿ ಬಟನ್ ಒತ್ತಿರಿ.",
+        insecureOrigin: "❌ ಮೈಕ್ರೊಫೋನ್ ಬಳಸಲು http://127.0.0.1:5000, http://localhost:5000, ಅಥವಾ HTTPS ಅಗತ್ಯವಿದೆ.",
+        unsupported: "❌ ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಧ್ವನಿ ರೆಕಾರ್ಡಿಂಗ್ ಬೆಂಬಲಿತವಾಗಿಲ್ಲ. ದಯವಿಟ್ಟು ವಿವರಣೆಯನ್ನು ಟೈಪ್ ಮಾಡಿ.",
+        permissionDenied: "❌ ಮೈಕ್ರೊಫೋನ್ ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ. ಬ್ರೌಸರ್ ಮತ್ತು Windows Privacy ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಮೈಕ್ರೊಫೋನ್ ಅನುಮತಿಸಿ.",
+        noMicrophone: "❌ ಮೈಕ್ರೊಫೋನ್ ಕಂಡುಬಂದಿಲ್ಲ. ಮೈಕ್ರೊಫೋನ್ ಸಂಪರ್ಕ ಮತ್ತು Windows Sound ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.",
+        micBusy: "❌ ಮೈಕ್ರೊಫೋನ್ ಬೇರೆ ಅಪ್ಲಿಕೇಶನ್‌ನಲ್ಲಿ ಬಳಕೆಯಲ್ಲಿದೆ.",
+        noSpeech: "⚠️ ಯಾವುದೇ ಧ್ವನಿ ಕೇಳಿಸಲಿಲ್ಲ. ಮೈಕ್ರೊಫೋನ್ ಹತ್ತಿರ ಮಾತನಾಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+        speechError: "❌ ನಿಮ್ಮ ಧ್ವನಿಯನ್ನು ಗುರುತಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+        transcribeFailed: "❌ ಧ್ವನಿಯನ್ನು ಪಠ್ಯಕ್ಕೆ ಪರಿವರ್ತಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+    }
+};
+
+function getAppLanguage() {
+    return localStorage.getItem("language") || "{{ current_user.language or 'en' }}";
+}
+
+function msg(key) {
+    const lang = getAppLanguage() === "kn" ? "kn" : "en";
+    return (SPEECH_MESSAGES[lang] && SPEECH_MESSAGES[lang][key]) || SPEECH_MESSAGES.en[key];
+}
+
+function setStatus(text, isError = false) {
+    const status = document.getElementById("speechStatus");
+    if (!status) return;
+    status.textContent = text;
+    status.classList.toggle("error", Boolean(isError));
+}
+
+function setSpeakButton(isActive, isBusy = false) {
+    const button = document.getElementById("speakBtn");
+    const label = document.getElementById("speakBtnLabel");
+    if (!button || !label) return;
+    button.disabled = isBusy;
+    button.classList.toggle("recording", isActive);
+    button.firstChild.textContent = isActive ? "⏹️ " : "🎤 ";
+    label.textContent = isActive ? msg("stop") : msg("speak");
+}
+
+function showFallbackOption(show) {
+    const btn = document.getElementById("recordFallbackBtn");
+    const label = document.getElementById("recordFallbackLabel");
+    if (!btn) return;
+    if (label) {
+        label.textContent = msg("recordFallback");
+    }
+    btn.style.display = show && canUseMediaRecorder() ? "inline-block" : "none";
+}
+
+function canUseMediaRecorder() {
+    return Boolean(
+        navigator.mediaDevices &&
+        typeof navigator.mediaDevices.getUserMedia === "function" &&
+        typeof window.MediaRecorder !== "undefined"
+    );
+}
+
+function useAudioRecorder() {
+    speechState.forceMediaRecorder = true;
+    showFallbackOption(false);
+    startSpeech();
+}
+
+function startSpeech() {
+    if (speechState.mode === "transcribing") {
+        return;
+    }
+
+    if (speechState.mode === "speech") {
+        stopWebSpeechRecognition();
+        return;
+    }
+
+    if (speechState.mode === "recorder") {
+        stopMediaRecording();
+        return;
+    }
+
+    if (!window.isSecureContext) {
+        setStatus(msg("insecureOrigin"), true);
+        return;
+    }
+
+    const textBox = document.getElementById("voiceText");
+    speechState.baseText = textBox ? textBox.value.trim() : "";
+    showFallbackOption(false);
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const lang = getAppLanguage();
+
+    if (!speechState.forceMediaRecorder && SpeechRecognition) {
+        startWebSpeechRecognition(SpeechRecognition, lang);
+        return;
+    }
+
+    if (canUseMediaRecorder()) {
+        startMediaRecording(lang);
+        return;
+    }
+
+    setStatus(msg("unsupported"), true);
+}
+
+function stopWebSpeechRecognition() {
+    if (!speechState.activeRecognition) return;
+    speechState.stoppedByUser = true;
+    try {
+        speechState.activeRecognition.stop();
+    } catch (_) {
+        speechState.activeRecognition = null;
+        speechState.mode = "idle";
+        setSpeakButton(false);
+    }
+}
+
+function startWebSpeechRecognition(SpeechRecognition, lang) {
+    const textBox = document.getElementById("voiceText");
+    const recognition = new SpeechRecognition();
+
+    speechState.activeRecognition = recognition;
+    speechState.mode = "speech";
+    speechState.hadError = false;
+    speechState.gotFinalResult = false;
+    speechState.stoppedByUser = false;
+
+    recognition.lang = lang === "kn" ? "kn-IN" : "en-IN";
+    recognition.continuous = false;
+    recognition.interimResults = true;
+
+    setSpeakButton(true);
+    setStatus(msg("listening"));
+
+    recognition.onresult = function (event) {
+        if (speechState.activeRecognition !== recognition) return;
+
+        let finalPart = "";
+        let interimPart = "";
+        for (let i = 0; i < event.results.length; i++) {
+            const piece = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+                finalPart += piece;
+            } else {
+                interimPart += piece;
+            }
+        }
+
+        const spoken = (finalPart + interimPart).trim();
+        if (textBox && spoken) {
+            textBox.value = speechState.baseText
+                ? `${speechState.baseText} ${spoken}`
+                : spoken;
+        }
+
+        if (finalPart.trim()) {
+            speechState.gotFinalResult = true;
+            setStatus(msg("done"));
+        }
+    };
+
+    recognition.onnomatch = function () {
+        if (speechState.activeRecognition !== recognition) return;
+        speechState.hadError = true;
+        setStatus(msg("noSpeech"), true);
+        showFallbackOption(true);
+    };
+
+    recognition.onerror = function (event) {
+        if (speechState.activeRecognition !== recognition) return;
+        console.error("Speech recognition error:", event.error);
+        speechState.hadError = true;
+
+        if (
+            (event.error === "network" ||
+             event.error === "service-not-allowed" ||
+             event.error === "language-not-supported") &&
+            canUseMediaRecorder()
+        ) {
+            speechState.forceMediaRecorder = true;
+            speechState.activeRecognition = null;
+            speechState.mode = "idle";
+            try { recognition.abort(); } catch (_) {}
+            startMediaRecording(lang);
+            return;
+        }
+
+        if (event.error === "not-allowed" || event.error === "permission-denied") {
+            setStatus(msg("permissionDenied"), true);
+        } else if (event.error === "audio-capture") {
+            setStatus(msg("noMicrophone"), true);
+        } else if (event.error === "no-speech") {
+            setStatus(msg("noSpeech"), true);
+            showFallbackOption(true);
+        } else if (event.error === "aborted") {
+            if (speechState.stoppedByUser && speechState.gotFinalResult) {
+                setStatus(msg("done"));
+            } else {
+                setStatus(msg("ready"));
+            }
+        } else {
+            setStatus(`${msg("speechError")} (${event.error})`, true);
+            showFallbackOption(true);
+        }
+    };
+
+    recognition.onend = function () {
+        if (speechState.activeRecognition !== recognition) return;
+        speechState.activeRecognition = null;
+        speechState.mode = "idle";
+        setSpeakButton(false);
+
+        if (!speechState.hadError) {
+            if (speechState.gotFinalResult) {
+                setStatus(msg("done"));
+            } else if (
+                speechState.stoppedByUser &&
+                textBox &&
+                textBox.value.trim() &&
+                textBox.value.trim() !== speechState.baseText
+            ) {
+                setStatus(msg("done"));
+            } else {
+                if (textBox && !speechState.gotFinalResult) {
+                    textBox.value = speechState.baseText;
+                }
+                setStatus(msg("ready"));
+            }
+        }
+    };
+
+    try {
+        recognition.start();
+    } catch (err) {
+        console.error("Failed to start speech recognition:", err);
+        speechState.activeRecognition = null;
+        speechState.mode = "idle";
+        setSpeakButton(false);
+        if (canUseMediaRecorder()) {
+            speechState.forceMediaRecorder = true;
+            startMediaRecording(lang);
+        } else {
+            setStatus(`${msg("speechError")} (${err.message || "start error"})`, true);
+        }
+    }
+}
+
+function pickSupportedRecorderMimeType() {
+    if (typeof MediaRecorder.isTypeSupported !== "function") {
+        return "";
+    }
+    const candidates = [
+        "audio/webm;codecs=opus",
+        "audio/webm",
+        "audio/ogg;codecs=opus",
+        "audio/mp4"
+    ];
+    return candidates.find(type => MediaRecorder.isTypeSupported(type)) || "";
+}
+
+function stopMediaStream() {
+    if (speechState.mediaStream) {
+        speechState.mediaStream.getTracks().forEach(track => track.stop());
+        speechState.mediaStream = null;
+    }
+}
+
+function stopMediaRecording() {
+    if (speechState.recordTimer) {
+        clearTimeout(speechState.recordTimer);
+        speechState.recordTimer = null;
+    }
+    if (speechState.mediaRecorder && speechState.mediaRecorder.state !== "inactive") {
+        try {
+            speechState.mediaRecorder.stop();
+        } catch (err) {
+            console.error("Error stopping recorder:", err);
+            stopMediaStream();
+            speechState.mediaRecorder = null;
+            speechState.mode = "idle";
+            setSpeakButton(false);
+        }
+    }
+}
+
+async function startMediaRecording(lang) {
+    let stream;
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (err) {
+        console.error("getUserMedia error:", err);
+        speechState.mode = "idle";
+        setSpeakButton(false);
+        if (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") {
+            setStatus(msg("permissionDenied"), true);
+        } else if (err.name === "NotFoundError" || err.name === "DevicesNotFoundError") {
+            setStatus(msg("noMicrophone"), true);
+        } else if (err.name === "NotReadableError" || err.name === "TrackStartError") {
+            setStatus(msg("micBusy"), true);
+        } else {
+            setStatus(`${msg("speechError")} (${err.message || err.name})`, true);
+        }
+        return;
+    }
+
+    const mimeType = pickSupportedRecorderMimeType();
+    let recorder;
+    try {
+        recorder = mimeType
+            ? new MediaRecorder(stream, { mimeType })
+            : new MediaRecorder(stream);
+    } catch (err) {
+        stream.getTracks().forEach(track => track.stop());
+        setStatus(`${msg("speechError")} (${err.message || "MediaRecorder error"})`, true);
+        return;
+    }
+
+    speechState.mediaStream = stream;
+    speechState.mediaRecorder = recorder;
+    speechState.audioChunks = [];
+    speechState.mode = "recorder";
+
+    recorder.ondataavailable = function (event) {
+        if (event.data && event.data.size > 0) {
+            speechState.audioChunks.push(event.data);
+        }
+    };
+
+    recorder.onerror = function (event) {
+        console.error("MediaRecorder error:", event.error);
+        stopMediaStream();
+        if (speechState.recordTimer) {
+            clearTimeout(speechState.recordTimer);
+            speechState.recordTimer = null;
+        }
+        speechState.mediaRecorder = null;
+        speechState.mode = "idle";
+        setSpeakButton(false);
+        setStatus(msg("transcribeFailed"), true);
+    };
+
+    recorder.onstop = async function () {
+        if (speechState.recordTimer) {
+            clearTimeout(speechState.recordTimer);
+            speechState.recordTimer = null;
+        }
+        stopMediaStream();
+        const chunks = speechState.audioChunks;
+        const recorderMime = recorder.mimeType || mimeType || "audio/webm";
+        speechState.mediaRecorder = null;
+        speechState.audioChunks = [];
+
+        if (!chunks.length) {
+            speechState.mode = "idle";
+            setSpeakButton(false);
+            setStatus(msg("noSpeech"), true);
+            return;
+        }
+
+        const rawBlob = new Blob(chunks, { type: recorderMime });
+        await uploadAndTranscribe(rawBlob, recorderMime, lang);
+    };
+
+    setSpeakButton(true);
+    setStatus(msg("recording"));
+    recorder.start(250);
+
+    speechState.recordTimer = setTimeout(function () {
+        if (speechState.mode === "recorder") {
+            stopMediaRecording();
+        }
+    }, 60000);
+}
+
+function encodeMonoWav(samples, sampleRate) {
+    const buffer = new ArrayBuffer(44 + samples.length * 2);
+    const view = new DataView(buffer);
+
+    function writeString(offset, text) {
+        for (let i = 0; i < text.length; i++) {
+            view.setUint8(offset + i, text.charCodeAt(i));
+        }
+    }
+
+    writeString(0, "RIFF");
+    view.setUint32(4, 36 + samples.length * 2, true);
+    writeString(8, "WAVE");
+    writeString(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeString(36, "data");
+    view.setUint32(40, samples.length * 2, true);
+
+    let offset = 44;
+    for (let i = 0; i < samples.length; i++, offset += 2) {
+        const clamped = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(offset, clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff, true);
+    }
+
+    return new Blob([buffer], { type: "audio/wav" });
+}
+
+async function convertBlobToWav(blob) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+
+    const audioCtx = new AudioCtx();
+    try {
+        const arrayBuffer = await blob.arrayBuffer();
+        const decoded = await audioCtx.decodeAudioData(arrayBuffer);
+        const targetRate = 16000;
+        const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+
+        if (OfflineCtx) {
+            const frameCount = Math.max(1, Math.ceil(decoded.duration * targetRate));
+            const offlineCtx = new OfflineCtx(1, frameCount, targetRate);
+            const source = offlineCtx.createBufferSource();
+            source.buffer = decoded;
+            source.connect(offlineCtx.destination);
+            source.start(0);
+            const rendered = await offlineCtx.startRendering();
+            return encodeMonoWav(rendered.getChannelData(0), targetRate);
+        }
+
+        return encodeMonoWav(decoded.getChannelData(0), decoded.sampleRate);
+    } catch (err) {
+        console.warn("WAV conversion skipped, uploading original format:", err);
+        return null;
+    } finally {
+        if (typeof audioCtx.close === "function") {
+            try { await audioCtx.close(); } catch (_) {}
+        }
+    }
+}
+
+async function uploadAndTranscribe(rawBlob, rawMime, lang) {
+    speechState.mode = "transcribing";
+    setSpeakButton(false, true);
+    setStatus(msg("transcribing"));
+
+    try {
+        const wavBlob = await convertBlobToWav(rawBlob);
+        const uploadBlob = wavBlob || rawBlob;
+        const uploadMime = wavBlob ? "audio/wav" : rawMime.split(";")[0].trim();
+        const ext = wavBlob ? "wav" : (uploadMime.split("/")[1] || "webm");
+
+        const formData = new FormData();
+        formData.append("audio", uploadBlob, `voice.${ext}`);
+        formData.append("mime_type", uploadMime);
+        formData.append("language", lang);
+
+        const response = await fetch("{{ url_for('api_transcribe') }}", {
+            method: "POST",
+            body: formData
+        });
+
+        const contentType = response.headers.get("content-type") || "";
+        const data = contentType.includes("application/json")
+            ? await response.json()
+            : { ok: false, error: msg("transcribeFailed") };
+
+        if (!response.ok || !data.ok) {
+            setStatus(data.error || msg("transcribeFailed"), true);
+            return;
+        }
+
+        if (!data.speech_detected || !data.text) {
+            setStatus(msg("noSpeech"), true);
+            return;
+        }
+
+        const textBox = document.getElementById("voiceText");
+        if (textBox) {
+            textBox.value = speechState.baseText
+                ? `${speechState.baseText} ${data.text.trim()}`
+                : data.text.trim();
+        }
+        setStatus(msg("done"));
+    } catch (err) {
+        console.error("Upload/transcribe error:", err);
+        setStatus(msg("transcribeFailed"), true);
+    } finally {
+        speechState.mode = "idle";
+        setSpeakButton(false, false);
+    }
+}
+
+document.querySelector("form").addEventListener("submit", function () {
+    document.getElementById("appLanguage").value = getAppLanguage();
+});
+</script>
+{% endblock %}

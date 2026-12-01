@@ -1,0 +1,799 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<style>
+/* MARKET DASHBOARD */
+.market-page {
+    max-width: 1400px;
+    margin: auto;
+}
+
+.market-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.market-header h1 {
+    color: #173b2a;
+    margin: 0 0 7px;
+}
+
+.market-header p {
+    color: #65756b;
+    margin: 0;
+}
+
+.market-tag {
+    background: #e7f6eb;
+    color: #17633f;
+    padding: 9px 15px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.market-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+    margin-bottom: 22px;
+}
+
+.market-stat {
+    background: white;
+    border-radius: 15px;
+    padding: 22px;
+    box-shadow: 0 5px 20px rgba(0,0,0,.05);
+    border: 1px solid #edf1ed;
+}
+
+.market-stat p {
+    color: #65756b;
+    margin: 0 0 12px;
+    font-size: 14px;
+}
+
+.market-stat h2 {
+    margin: 0;
+    color: #173b2a;
+    font-size: 27px;
+}
+
+.market-icon {
+    font-size: 23px;
+    margin-bottom: 12px;
+}
+
+.market-grid {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr;
+    gap: 20px;
+    margin-bottom: 22px;
+}
+
+.market-card {
+    background: white;
+    padding: 23px;
+    border-radius: 16px;
+    box-shadow: 0 5px 20px rgba(0,0,0,.05);
+    border: 1px solid #edf1ed;
+    min-width: 0;
+}
+
+.market-card h3 {
+    margin: 0 0 7px;
+    color: #173b2a;
+}
+
+.market-muted {
+    color: #7b897f;
+    font-size: 13px;
+}
+
+.market-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.market-filter-grid label {
+    font-size: 13px;
+}
+
+.market-filter-grid input,
+.market-filter-grid select {
+    margin-bottom: 8px;
+}
+
+.market-status {
+    padding: 13px;
+    background: #f0f7f1;
+    border-radius: 9px;
+    color: #17633f;
+    font-size: 14px;
+    margin-top: 12px;
+}
+
+.market-chart-empty {
+    height: 190px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #87948a;
+    background: linear-gradient(to bottom, #f8fbf8, white);
+    border-radius: 10px;
+    margin-top: 18px;
+    border: 1px dashed #cbdacb;
+    padding: 20px;
+}
+
+.market-table-wrap {
+    overflow-x: auto;
+}
+
+.market-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+    min-width: 650px;
+}
+
+.market-table th {
+    background: #edf6ef;
+    color: #17633f;
+    text-align: left;
+    padding: 14px;
+    font-size: 13px;
+}
+
+.market-table td {
+    padding: 14px;
+    border-bottom: 1px solid #edf1ed;
+    font-size: 14px;
+}
+
+.market-table-empty {
+    text-align: center;
+    color: #7b897f;
+    padding: 30px !important;
+}
+
+@media(max-width: 1000px) {
+    .market-stats {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media(max-width: 700px) {
+    .market-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .market-filter-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .market-header {
+        align-items: flex-start;
+    }
+}
+
+@media(max-width: 450px) {
+    .market-stats {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+
+<div class="market-page">
+
+    <!-- HEADER -->
+    <div class="market-header">
+        <div>
+            <h1>📊 Market Analytics</h1>
+            <p>Explore agricultural prices and market trends.</p>
+        </div>
+
+        <span class="market-tag">🌿 KrishiBandhu Market</span>
+    </div>
+
+    <!-- SUMMARY CARDS -->
+    <div class="market-stats">
+
+        <div class="market-stat">
+            <div class="market-icon">🌾</div>
+            <p>Crops Tracked</p>
+            <h2 id="crop-count">--</h2>
+        </div>
+
+        <div class="market-stat">
+            <div class="market-icon">🏪</div>
+            <p>Markets Covered</p>
+            <h2 id="market-count">--</h2>
+        </div>
+
+        <div class="market-stat">
+            <div class="market-icon">📍</div>
+            <p>Selected District</p>
+            <h2 id="district-name">--</h2>
+        </div>
+
+        <div class="market-stat">
+            <div class="market-icon">📅</div>
+            <p>Latest Price Date</p>
+            <h2 id="price-date">--</h2>
+        </div>
+
+    </div>
+
+    <!-- FILTERS -->
+    <div class="market-card" style="margin-bottom:22px;">
+
+        <h3>🔎 Market Price Search</h3>
+        <p class="market-muted">
+            Select your crop, district and date range.
+        </p>
+
+        <div class="market-filter-grid">
+
+            <div>
+                <label for="commodity">Select Crop</label>
+                <select id="commodity">
+                    <option value="">Loading crop....</option>
+                </select>
+            </div>
+
+            <div>
+                <label for="district">Select District</label>
+                <select id="district">
+                    <option value="">Choose a district</option>
+                    <option value="563">Uttara Kannada</option>
+                    <option value="575">Dakshina Kannada</option>
+                    <option value="569">Udupi</option>
+                </select>
+            </div>
+
+            <div>
+                <label for="from-date">From Date</label>
+                <input type="date" id="from-date">
+            </div>
+
+            <div>
+                <label for="to-date">To Date</label>
+                <input type="date" id="to-date">
+            </div>
+
+        </div>
+
+        <button class="btn" id="search-market">
+            Search Market Prices
+        </button>
+
+        <div class="market-status" id="market-status">
+            Select a crop and district to begin.
+        </div>
+
+    </div>
+
+    <!-- CHARTS -->
+    <div class="market-grid">
+
+        <div class="market-card">
+            <h3>📈 Price Trends</h3>
+            <p class="market-muted">
+                Track changes in crop prices over time.
+            </p>
+
+            <div class="market-chart-empty" id="trend-chart">
+                Search for market prices to view the price trend chart.
+            </div>
+        </div>
+
+        <div class="market-card">
+            <h3>📊 Crop Price Comparison</h3>
+            <p class="market-muted">
+                Compare agricultural commodity prices.
+            </p>
+
+            <div class="market-chart-empty" id="crop-chart">
+                Crop comparison will appear when market data is available.
+            </div>
+        </div>
+
+    </div>
+
+    <!-- DISTRICT COMPARISON -->
+    <div class="market-card" style="margin-bottom:22px;">
+
+        <h3>📍 Sample Geography Market Analysis</h3>
+
+        <p class="market-muted">
+            View market prices for your selected district.
+        </p>
+
+        <div class="market-chart-empty" id="district-chart">
+            District-wise analysis will appear here.
+        </div>
+
+    </div>
+
+    <!-- MARKET TABLE -->
+    <div class="market-card">
+
+        <h3>🌱 Recent Market Prices</h3>
+
+        <p class="market-muted">
+            Official agricultural market price records.
+        </p>
+
+        <div class="market-table-wrap">
+
+            <table class="market-table">
+
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Commodity</th>
+                        <th>Market</th>
+                        <th>Minimum Price</th>
+                        <th>Maximum Price</th>
+                        <th>Modal Price</th>
+                    </tr>
+                </thead>
+
+                <tbody id="market-results">
+                    <tr>
+                        <td colspan="6" class="market-table-empty">
+                            No market records loaded yet.
+                        </td>
+                    </tr>
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+
+
+<script>
+document.addEventListener("DOMContentLoaded", async function () {
+
+    const cropSelect = document.getElementById("commodity");
+    const districtSelect = document.getElementById("district");
+    const fromDate = document.getElementById("from-date");
+    const toDate = document.getElementById("to-date");
+    const searchButton = document.getElementById("search-market");
+    const status = document.getElementById("market-status");
+    const resultsTable = document.getElementById("market-results");
+
+    let cropNames = {};
+
+    // LOAD CROPS
+    try {
+        const response = await fetch("{{ url_for('api_commodities') }}");
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || "Unable to load crops");
+        }
+
+        const crops = result.data.data;
+
+        cropSelect.innerHTML = '<option value="">Choose a crop</option>';
+
+        crops.forEach(crop => {
+            const option = document.createElement("option");
+            option.value = crop.commodity_id;
+            option.textContent = crop.commodity_disp_name;
+
+            cropNames[crop.commodity_id] = crop.commodity_disp_name;
+            cropSelect.appendChild(option);
+        });
+
+        document.getElementById("crop-count").textContent = crops.length;
+
+    } catch (error) {
+        console.error("Crop loading error:", error);
+        cropSelect.innerHTML = '<option value="">Unable to load crops</option>';
+        document.getElementById("crop-count").textContent = "--";
+    }
+
+
+    // FORMAT DATE
+    function formatDate(date) {
+        if (!date) return "--";
+
+        return new Date(date).toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            timeZone: "UTC"
+        });
+    }
+
+
+    // SUMMARY CARDS
+    function updateSummary(data) {
+
+        const markets = [...new Set(data.map(item => item.market_id))];
+
+        const latestDate = data
+            .map(item => item.date)
+            .filter(Boolean)
+            .sort()
+            .pop();
+
+        document.getElementById("market-count").textContent = markets.length;
+
+        document.getElementById("district-name").textContent =
+            "Sample (104)";
+
+        document.getElementById("price-date").textContent =
+            latestDate ? formatDate(latestDate) : "--";
+    }
+
+
+    // PRICE TREND CHART
+    function renderTrendChart(data) {
+
+        const container = document.getElementById("trend-chart");
+
+        const dailyPrices = {};
+
+        data.forEach(item => {
+            if (!item.date || item.modal_price == null) return;
+
+            const date = item.date.substring(0, 10);
+
+            if (!dailyPrices[date]) {
+                dailyPrices[date] = [];
+            }
+
+            dailyPrices[date].push(Number(item.modal_price));
+        });
+
+        const dates = Object.keys(dailyPrices).sort();
+
+        const values = dates.map(date => {
+            const prices = dailyPrices[date];
+            return prices.reduce((a, b) => a + b, 0) / prices.length;
+        });
+
+        if (!dates.length) {
+            container.textContent = "No trend data available.";
+            return;
+        }
+
+        const width = 650;
+        const height = 210;
+        const left = 55;
+        const right = 20;
+        const top = 20;
+        const bottom = 45;
+
+        const min = Math.min(...values);
+        const max = Math.max(...values);
+        const range = max - min || 1;
+
+        const points = values.map((value, index) => {
+            const x = dates.length === 1
+                ? width / 2
+                : left + index * (width - left - right) / (dates.length - 1);
+
+            const y = height - bottom -
+                ((value - min) / range) * (height - top - bottom);
+
+            return { x, y, value };
+        });
+
+        const line = points.map(p => `${p.x},${p.y}`).join(" ");
+
+        const circles = points.map(p =>
+            `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="#2f9e44">
+                <title>₹${p.value.toFixed(2)}</title>
+            </circle>`
+        ).join("");
+
+        const firstDate = formatDate(dates[0]);
+        const lastDate = formatDate(dates[dates.length - 1]);
+
+        container.style.display = "block";
+        container.style.height = "auto";
+        container.style.padding = "12px";
+
+        container.innerHTML = `
+            <div style="font-size:13px;color:#17633f;margin-bottom:8px;">
+                Daily average modal price (₹)
+            </div>
+
+            <svg viewBox="0 0 ${width} ${height}"
+                 width="100%"
+                 role="img"
+                 aria-label="Daily market price trend">
+
+                <line x1="${left}" y1="${top}"
+                      x2="${left}" y2="${height-bottom}"
+                      stroke="#ccd8cf"/>
+
+                <line x1="${left}" y1="${height-bottom}"
+                      x2="${width-right}" y2="${height-bottom}"
+                      stroke="#ccd8cf"/>
+
+                <polyline points="${line}"
+                    fill="none"
+                    stroke="#2f9e44"
+                    stroke-width="3"
+                    stroke-linejoin="round"
+                    stroke-linecap="round"/>
+
+                ${circles}
+
+                <text x="${left}" y="${height-12}"
+                    font-size="11" fill="#65756b">${firstDate}</text>
+
+                <text x="${width-right}" y="${height-12}"
+                    text-anchor="end"
+                    font-size="11" fill="#65756b">${lastDate}</text>
+            </svg>
+
+            <div style="font-size:12px;color:#65756b;text-align:center;">
+                ${dates.length} trading dates available
+            </div>
+        `;
+    }
+
+
+    // MARKET-WISE CROP PRICE COMPARISON
+    function renderCropChart(data) {
+
+        const container = document.getElementById("crop-chart");
+        const marketPrices = {};
+
+        data.forEach(item => {
+
+            if (item.modal_price == null) return;
+
+            const market = item.market_id;
+
+            if (!marketPrices[market]) {
+                marketPrices[market] = [];
+            }
+
+            marketPrices[market].push(Number(item.modal_price));
+        });
+
+        const markets = Object.keys(marketPrices);
+
+        if (!markets.length) {
+            container.textContent = "No comparison data available.";
+            return;
+        }
+
+        const averages = markets.map(market => ({
+            market,
+            price: marketPrices[market].reduce((a, b) => a + b, 0)
+                / marketPrices[market].length
+        })).sort((a, b) => b.price - a.price);
+
+        const maximum = Math.max(...averages.map(x => x.price)) || 1;
+
+        container.style.display = "block";
+        container.style.height = "auto";
+        container.style.padding = "18px";
+
+        container.innerHTML = `
+            <div style="font-size:13px;color:#17633f;margin-bottom:15px;">
+                ${cropNames[cropSelect.value] || "Selected crop"} –
+                Average modal price by market
+            </div>
+
+            ${averages.map(item => `
+                <div style="margin-bottom:17px;text-align:left;">
+
+                    <div style="display:flex;justify-content:space-between;
+                                font-size:13px;margin-bottom:6px;">
+                        <strong>Market ${item.market}</strong>
+                        <strong>₹${item.price.toFixed(2)}</strong>
+                    </div>
+
+                    <div style="height:11px;background:#e7f1e9;
+                                border-radius:10px;overflow:hidden;">
+                        <div style="height:100%;
+                                    width:${item.price / maximum * 100}%;
+                                    background:#2f9e44;
+                                    border-radius:10px;">
+                        </div>
+                    </div>
+
+                </div>
+            `).join("")}
+        `;
+    }
+
+
+    // MARKET DISTRIBUTION ANALYSIS
+    function renderDistrictChart(data) {
+
+        const container = document.getElementById("district-chart");
+        const marketCounts = {};
+
+        data.forEach(item => {
+            const market = item.market_id;
+            marketCounts[market] = (marketCounts[market] || 0) + 1;
+        });
+
+        const markets = Object.entries(marketCounts)
+            .sort((a, b) => b[1] - a[1]);
+
+        if (!markets.length) {
+            container.textContent = "No market analysis available.";
+            return;
+        }
+
+        const maximum = Math.max(...markets.map(x => x[1]));
+
+        container.style.display = "block";
+        container.style.height = "auto";
+        container.style.padding = "20px";
+
+        container.innerHTML = `
+            <div style="text-align:left;margin-bottom:15px;">
+                <strong style="color:#17633f;">Sample Geography (ID 104)</strong>
+                <p style="font-size:13px;color:#65756b;">
+                    Distribution of returned price records across markets.
+                </p>
+            </div>
+
+            ${markets.map(([market, count]) => `
+                <div style="margin-bottom:16px;text-align:left;">
+
+                    <div style="display:flex;justify-content:space-between;
+                                font-size:13px;margin-bottom:6px;">
+                        <strong>Market ${market}</strong>
+                        <span>${count} records</span>
+                    </div>
+
+                    <div style="height:12px;background:#e7f1e9;
+                                border-radius:10px;overflow:hidden;">
+                        <div style="height:100%;
+                                    width:${count / maximum * 100}%;
+                                    background:#17633f;
+                                    border-radius:10px;">
+                        </div>
+                    </div>
+
+                </div>
+            `).join("")}
+        `;
+    }
+
+
+    // SEARCH MARKET PRICES
+    searchButton.addEventListener("click", async function () {
+
+        const commodityId = cropSelect.value;
+        const districtId = districtSelect.value;
+        const startDate = fromDate.value;
+        const endDate = toDate.value;
+
+        if (!commodityId || !districtId || !startDate || !endDate) {
+            status.textContent =
+                "Please select a crop, district and date range.";
+            return;
+        }
+
+        if (startDate > endDate) {
+            status.textContent =
+                "From Date cannot be later than To Date.";
+            return;
+        }
+
+        status.textContent = "Fetching official market prices...";
+        searchButton.disabled = true;
+
+        resultsTable.innerHTML = "";
+
+        try {
+
+            const response = await fetch("{{ url_for('api_market') }}", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    commodity_id: Number(commodityId),
+                    state_id: 8,
+                    district_id: [104],
+                    market_id: [],
+                    from_date: startDate,
+                    to_date: endDate
+                })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.verified) {
+                throw new Error(
+                    result.message || "Unable to fetch market prices."
+                );
+            }
+
+            const marketData = result.data.output?.data || [];
+
+            console.log("MARKET DATA:", result.data);
+            console.log("RECORD COUNT:", marketData.length);
+
+            if (marketData.length === 0) {
+
+                status.textContent =
+                    result.data.output?.message || "No market records found.";
+
+                resultsTable.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="market-table-empty">
+                            No price records available for the selected filters.
+                        </td>
+                    </tr>
+                `;
+
+                return;
+            }
+
+            // UPDATE DASHBOARD
+            updateSummary(marketData);
+
+            renderTrendChart(marketData);
+            renderCropChart(marketData);
+            renderDistrictChart(marketData);
+
+            // UPDATE TABLE
+            resultsTable.innerHTML = marketData.map(item => `
+                <tr>
+                    <td>${formatDate(item.date)}</td>
+                    <td>${cropNames[item.commodity_id] || item.commodity_id || "--"}</td>
+                    <td>${item.market_id ?? "--"}</td>
+                    <td>₹${item.min_price ?? "--"}</td>
+                    <td>₹${item.max_price ?? "--"}</td>
+                    <td>₹${item.modal_price ?? "--"}</td>
+                </tr>
+            `).join("");
+
+            status.textContent =
+                `${marketData.length} market price records loaded successfully. Sample geography data is being displayed.`;
+
+        } catch (error) {
+
+            console.error("Market search error:", error);
+            status.textContent = error.message;
+
+            resultsTable.innerHTML = `
+                <tr>
+                    <td colspan="6" class="market-table-empty">
+                        Unable to load market records.
+                    </td>
+                </tr>
+            `;
+
+        } finally {
+            searchButton.disabled = false;
+        }
+
+    });
+
+});
+</script>
+
+
+{% endblock %}

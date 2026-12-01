@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="card">
+
+    <h1>🌱 AI Crop Assessment</h1>
+
+    {% if report.image_path %}
+        <img
+            class="crop-img"
+            src="{{ url_for('uploaded_file', filename=report.image_path) }}"
+            alt="Uploaded crop image"
+        >
+    {% endif %}
+
+    <div class="card">
+        <h2>🌿 Assessment Result</h2>
+
+        {% set result = report.ai_result | from_json %}
+
+        {% if result %}
+
+            <div class="assessment-grid">
+
+                {% if result.crop_identified %}
+                    <div class="result-box">
+                        <span class="result-label">🌱 Crop Identified</span>
+                        <strong>{{ result.crop_identified }}</strong>
+                    </div>
+                {% endif %}
+
+                {% if result.possible_issue %}
+                    <div class="result-box">
+                        <span class="result-label">⚠️ Possible Issue</span>
+                        <strong>{{ result.possible_issue }}</strong>
+                    </div>
+                {% endif %}
+
+                {% if result.confidence_percent is not none %}
+                    <div class="result-box">
+                        <span class="result-label">📊 Confidence</span>
+                        <strong>{{ result.confidence_percent }}%</strong>
+                    </div>
+                {% endif %}
+
+            </div>
+
+            {% if result.observed_symptoms %}
+                <div class="info-section">
+                    <h3>🔍 Observed Symptoms</h3>
+                    <p>{{ result.observed_symptoms }}</p>
+                </div>
+            {% endif %}
+
+            {% if result.advisory %}
+                <div class="info-section">
+                    <h3>💡 Advisory</h3>
+                    <p>{{ result.advisory }}</p>
+                </div>
+            {% endif %}
+
+            {% if result.escalation_needed %}
+                <div class="expert-alert">
+                    <h3>👨‍🌾 Expert Consultation Recommended</h3>
+                    <p>
+                        The AI recommends consulting an agricultural expert
+                        for further verification.
+                    </p>
+
+                    <a class="btn" href="{{ url_for('experts') }}">
+                        Consult Agricultural Expert
+                    </a>
+                </div>
+            {% endif %}
+
+        {% else %}
+
+            <div class="info-section">
+                <p>{{ report.ai_result }}</p>
+            </div>
+
+        {% endif %}
+
+    </div>
+
+    <div class="result-summary">
+
+        <p>
+            <strong>📊 Confidence:</strong>
+
+            {% if report.confidence is not none %}
+                {{ report.confidence }}%
+            {% else %}
+                Not available
+            {% endif %}
+        </p>
+
+        <p>
+            <strong>📌 Status:</strong>
+            {{ report.status }}
+        </p>
+
+    </div>
+
+
+    {% if report.confidence is not none and report.confidence < 70 %}
+
+        <div class="card warning-card">
+
+            <h3>⚠️ AI Confidence is Low</h3>
+
+            <p>
+                The AI is not sufficiently confident about this assessment.
+                We recommend consulting an agricultural expert for confirmation.
+            </p>
+
+            <a class="btn" href="{{ url_for('experts') }}">
+                👨‍🌾 Send to Agricultural Expert
+            </a>
+
+        </div>
+
+    {% else %}
+
+        <div class="card">
+
+            <h3>✅ Preliminary Assessment</h3>
+
+            <p>
+                The AI assessment is preliminary and is not a confirmed diagnosis.
+                Continue monitoring your crop.
+            </p>
+
+            <a class="btn" href="{{ url_for('experts') }}">
+                👨‍🌾 Consult Agricultural Expert
+            </a>
+
+        </div>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}
