@@ -367,51 +367,22 @@
 
 
 
+
 <script>
-document.addEventListener("DOMContentLoaded", async function () {
+document.addEventListener("DOMContentLoaded", function () {
 
-    const cropSelect = document.getElementById("commodity");
-    const districtSelect = document.getElementById("district");
-    const fromDate = document.getElementById("from-date");
-    const toDate = document.getElementById("to-date");
-    const searchButton = document.getElementById("search-market");
-    const status = document.getElementById("market-status");
-    const resultsTable = document.getElementById("market-results");
+    const $ = id => document.getElementById(id);
 
-    let cropNames = {};
+    const cropSelect = $("commodity");
+    const districtSelect = $("district");
+    const fromDate = $("from-date");
+    const toDate = $("to-date");
+    const searchButton = $("search-market");
+    const status = $("market-status");
+    const resultsTable = $("market-results");
 
-    // LOAD CROPS
-    try {
-        const response = await fetch("{{ url_for('api_commodities') }}");
-        const result = await response.json();
+    const cropNames = {};
 
-        if (!response.ok || !result.success) {
-            throw new Error(result.message || "Unable to load crops");
-        }
-
-        const crops = result.data.data;
-
-        cropSelect.innerHTML = '<option value="">Choose a crop</option>';
-
-        crops.forEach(crop => {
-            const option = document.createElement("option");
-            option.value = crop.commodity_id;
-            option.textContent = crop.commodity_disp_name;
-
-            cropNames[crop.commodity_id] = crop.commodity_disp_name;
-            cropSelect.appendChild(option);
-        });
-
-        document.getElementById("crop-count").textContent = crops.length;
-
-    } catch (error) {
-        console.error("Crop loading error:", error);
-        cropSelect.innerHTML = '<option value="">Unable to load crops</option>';
-        document.getElementById("crop-count").textContent = "--";
-    }
-
-
-    // FORMAT DATE
     function formatDate(date) {
         if (!date) return "--";
 
@@ -423,58 +394,108 @@ document.addEventListener("DOMContentLoaded", async function () {
         });
     }
 
+    // LOAD CROP LIST
+    async function loadCrops() {
+        try {
+            const response = await fetch(
+                "{{ url_for('api_commodities') }}"
+            );
 
-    // SUMMARY CARDS
-    function updateSummary(data) {
+            const result = await response.json();
 
-        const markets = [...new Set(data.map(item => item.market_id))];
+            if (!response.ok || !result.success) {
+                throw new Error("Unable to load crops.");
+            }
 
-        const latestDate = data
-            .map(item => item.date)
-            .filter(Boolean)
-            .sort()
-            .pop();
+            const crops = result.data.data || [];
+            const fragment = document.createDocumentFragment();
 
-        document.getElementById("market-count").textContent = markets.length;
+            const defaultOption = document.createElement("option");
+            defaultOption.value = "";
+            defaultOption.textContent = "Choose a crop";
+            fragment.appendChild(defaultOption);
 
-        document.getElementById("district-name").textContent =
-            "Sample (104)";
+            crops.forEach(crop => {
+                cropNames[crop.commodity_id] =
+                    crop.commodity_disp_name;
 
-        document.getElementById("price-date").textContent =
-            latestDate ? formatDate(latestDate) : "--";
+                const option = document.createElement("option");
+                option.value = crop.commodity_id;
+                option.textContent = crop.commodity_disp_name;
+
+                fragment.appendChild(option);
+            });
+
+            cropSelect.replaceChildren(fragment);
+            $("crop-count").textContent = crops.length;
+
+        } catch (error) {
+            console.error("Crop loading error:", error);
+            cropSelect.innerHTML =
+                '<option value="">Unable to load crops</option>';
+            $("crop-count").textContent = "--";
+        }
     }
 
+    // UPDATE SUMMARY
+    function updateSummary(data) {
+
+        const markets = new Set();
+        let latestDate = "";
+
+        data.forEach(item => {
+            if (item.market_id != null) {
+                markets.add(item.market_id);
+            }
+
+            if (item.date && item.date > latestDate) {
+                latestDate = item.date;
+            }
+        });
+
+        $("market-count").textContent = markets.size;
+        $("district-name").textContent = "Sample (104)";
+        $("price-date").textContent =
+            latestDate ? formatDate(latestDate) : "--";
+    }
 
     // PRICE TREND CHART
     function renderTrendChart(data) {
 
-        const container = document.getElementById("trend-chart");
-
-        const dailyPrices = {};
+        const container = $("trend-chart");
+        const daily = new Map();
 
         data.forEach(item => {
             if (!item.date || item.modal_price == null) return;
 
             const date = item.date.substring(0, 10);
+            const price = Number(item.modal_price);
 
-            if (!dailyPrices[date]) {
-                dailyPrices[date] = [];
-            }
+            if (!Number.isFinite(price)) return;
 
-            dailyPrices[date].push(Number(item.modal_price));
+            const current = daily.get(date) || {
+                total: 0,
+                count: 0
+            };
+
+            current.total += price;
+            current.count++;
+
+            daily.set(date, current);
         });
 
-        const dates = Object.keys(dailyPrices).sort();
+        const entries = [...daily.entries()].sort(
+            (a, b) => a[0].localeCompare(b[0])
+        );
 
-        const values = dates.map(date => {
-            const prices = dailyPrices[date];
-            return prices.reduce((a, b) => a + b, 0) / prices.length;
-        });
-
-        if (!dates.length) {
+        if (!entries.length) {
             container.textContent = "No trend data available.";
             return;
         }
+
+        const values = entries.map(
+            ([date, item]) => item.total / item.count
+        );
 
         const width = 650;
         const height = 210;
@@ -488,26 +509,18 @@ document.addEventListener("DOMContentLoaded", async function () {
         const range = max - min || 1;
 
         const points = values.map((value, index) => {
-            const x = dates.length === 1
+            const x = entries.length === 1
                 ? width / 2
-                : left + index * (width - left - right) / (dates.length - 1);
+                : left + index *
+                    (width - left - right) /
+                    (entries.length - 1);
 
             const y = height - bottom -
-                ((value - min) / range) * (height - top - bottom);
+                ((value - min) / range) *
+                (height - top - bottom);
 
-            return { x, y, value };
+            return `${x},${y}`;
         });
-
-        const line = points.map(p => `${p.x},${p.y}`).join(" ");
-
-        const circles = points.map(p =>
-            `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="#2f9e44">
-                <title>₹${p.value.toFixed(2)}</title>
-            </circle>`
-        ).join("");
-
-        const firstDate = formatDate(dates[0]);
-        const lastDate = formatDate(dates[dates.length - 1]);
 
         container.style.display = "block";
         container.style.height = "auto";
@@ -531,63 +544,68 @@ document.addEventListener("DOMContentLoaded", async function () {
                       x2="${width-right}" y2="${height-bottom}"
                       stroke="#ccd8cf"/>
 
-                <polyline points="${line}"
+                <polyline points="${points.join(" ")}"
                     fill="none"
                     stroke="#2f9e44"
                     stroke-width="3"
                     stroke-linejoin="round"
                     stroke-linecap="round"/>
-
-                ${circles}
-
+                
                 <text x="${left}" y="${height-12}"
-                    font-size="11" fill="#65756b">${firstDate}</text>
+                    font-size="11" fill="#65756b">
+                    ${formatDate(entries[0][0])}
+                </text>
 
                 <text x="${width-right}" y="${height-12}"
                     text-anchor="end"
-                    font-size="11" fill="#65756b">${lastDate}</text>
+                    font-size="11" fill="#65756b">
+                    ${formatDate(entries[entries.length-1][0])}
+                </text>
             </svg>
 
             <div style="font-size:12px;color:#65756b;text-align:center;">
-                ${dates.length} trading dates available
+                ${entries.length} trading dates available
             </div>
         `;
     }
 
-
-    // MARKET-WISE CROP PRICE COMPARISON
+    // MARKET PRICE COMPARISON
     function renderCropChart(data) {
 
-        const container = document.getElementById("crop-chart");
-        const marketPrices = {};
+        const container = $("crop-chart");
+        const marketPrices = new Map();
 
         data.forEach(item => {
-
             if (item.modal_price == null) return;
 
+            const price = Number(item.modal_price);
+            if (!Number.isFinite(price)) return;
+
             const market = item.market_id;
+            const current = marketPrices.get(market) || {
+                total: 0,
+                count: 0
+            };
 
-            if (!marketPrices[market]) {
-                marketPrices[market] = [];
-            }
+            current.total += price;
+            current.count++;
 
-            marketPrices[market].push(Number(item.modal_price));
+            marketPrices.set(market, current);
         });
 
-        const markets = Object.keys(marketPrices);
+        const averages = [...marketPrices.entries()]
+            .map(([market, item]) => ({
+                market,
+                price: item.total / item.count
+            }))
+            .sort((a, b) => b.price - a.price);
 
-        if (!markets.length) {
+        if (!averages.length) {
             container.textContent = "No comparison data available.";
             return;
         }
 
-        const averages = markets.map(market => ({
-            market,
-            price: marketPrices[market].reduce((a, b) => a + b, 0)
-                / marketPrices[market].length
-        })).sort((a, b) => b.price - a.price);
-
-        const maximum = Math.max(...averages.map(x => x.price)) || 1;
+        const maximum = averages[0].price || 1;
 
         container.style.display = "block";
         container.style.height = "auto";
@@ -601,7 +619,6 @@ document.addEventListener("DOMContentLoaded", async function () {
 
             ${averages.map(item => `
                 <div style="margin-bottom:17px;text-align:left;">
-
                     <div style="display:flex;justify-content:space-between;
                                 font-size:13px;margin-bottom:6px;">
                         <strong>Market ${item.market}</strong>
@@ -612,37 +629,35 @@ document.addEventListener("DOMContentLoaded", async function () {
                                 border-radius:10px;overflow:hidden;">
                         <div style="height:100%;
                                     width:${item.price / maximum * 100}%;
-                                    background:#2f9e44;
-                                    border-radius:10px;">
+                                    background:#2f9e44;">
                         </div>
                     </div>
-
                 </div>
             `).join("")}
         `;
     }
 
-
-    // MARKET DISTRIBUTION ANALYSIS
+    // MARKET DISTRIBUTION
     function renderDistrictChart(data) {
 
-        const container = document.getElementById("district-chart");
-        const marketCounts = {};
+        const container = $("district-chart");
+        const counts = new Map();
 
         data.forEach(item => {
             const market = item.market_id;
-            marketCounts[market] = (marketCounts[market] || 0) + 1;
+            counts.set(market, (counts.get(market) || 0) + 1);
         });
 
-        const markets = Object.entries(marketCounts)
-            .sort((a, b) => b[1] - a[1]);
+        const markets = [...counts.entries()].sort(
+            (a, b) => b[1] - a[1]
+        );
 
         if (!markets.length) {
             container.textContent = "No market analysis available.";
             return;
         }
 
-        const maximum = Math.max(...markets.map(x => x[1]));
+        const maximum = markets[0][1];
 
         container.style.display = "block";
         container.style.height = "auto";
@@ -650,7 +665,9 @@ document.addEventListener("DOMContentLoaded", async function () {
 
         container.innerHTML = `
             <div style="text-align:left;margin-bottom:15px;">
-                <strong style="color:#17633f;">Sample Geography (ID 104)</strong>
+                <strong style="color:#17633f;">
+                    Sample Geography (ID 104)
+                </strong>
                 <p style="font-size:13px;color:#65756b;">
                     Distribution of returned price records across markets.
                 </p>
@@ -658,7 +675,6 @@ document.addEventListener("DOMContentLoaded", async function () {
 
             ${markets.map(([market, count]) => `
                 <div style="margin-bottom:16px;text-align:left;">
-
                     <div style="display:flex;justify-content:space-between;
                                 font-size:13px;margin-bottom:6px;">
                         <strong>Market ${market}</strong>
@@ -669,16 +685,40 @@ document.addEventListener("DOMContentLoaded", async function () {
                                 border-radius:10px;overflow:hidden;">
                         <div style="height:100%;
                                     width:${count / maximum * 100}%;
-                                    background:#17633f;
-                                    border-radius:10px;">
+                                    background:#17633f;">
                         </div>
                     </div>
-
                 </div>
             `).join("")}
         `;
     }
 
+    // MARKET TABLE - SHOW LATEST 20 RECORDS
+    function renderTable(data) {
+
+        const recentRecords = [...data]
+            .sort((a, b) =>
+                (b.date || "").localeCompare(a.date || "")
+            )
+            .slice(0, 20);
+
+        resultsTable.innerHTML = recentRecords.map(item => `
+            <tr>
+                <td>${formatDate(item.date)}</td>
+                <td>${cropNames[item.commodity_id] ||
+                    item.commodity_id || "--"}</td>
+                <td>${item.market_id ?? "--"}</td>
+                <td>₹${item.min_price ?? "--"}</td>
+                <td>₹${item.max_price ?? "--"}</td>
+                <td>₹${item.modal_price ?? "--"}</td>
+            </tr>
+        `).join("");
+
+        if (data.length > 20) {
+            status.textContent +=
+                ` Showing the latest 20 of ${data.length} records.`;
+        }
+    }
 
     // SEARCH MARKET PRICES
     searchButton.addEventListener("click", async function () {
@@ -703,24 +743,27 @@ document.addEventListener("DOMContentLoaded", async function () {
         status.textContent = "Fetching official market prices...";
         searchButton.disabled = true;
 
-        resultsTable.innerHTML = "";
+        const startTime = performance.now();
 
         try {
 
-            const response = await fetch("{{ url_for('api_market') }}", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    commodity_id: Number(commodityId),
-                    state_id: 8,
-                    district_id: [104],
-                    market_id: [],
-                    from_date: startDate,
-                    to_date: endDate
-                })
-            });
+            const response = await fetch(
+                "{{ url_for('api_market') }}",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        commodity_id: Number(commodityId),
+                        state_id: 8,
+                        district_id: [104],
+                        market_id: [],
+                        from_date: startDate,
+                        to_date: endDate
+                    })
+                }
+            );
 
             const result = await response.json();
 
@@ -730,15 +773,16 @@ document.addEventListener("DOMContentLoaded", async function () {
                 );
             }
 
-            const marketData = result.data.output?.data || [];
+            const marketData =
+                result.data?.output?.data ||
+                result.data?.data ||
+                [];
 
-            console.log("MARKET DATA:", result.data);
-            console.log("RECORD COUNT:", marketData.length);
-
-            if (marketData.length === 0) {
+            if (!marketData.length) {
 
                 status.textContent =
-                    result.data.output?.message || "No market records found.";
+                    result.data.output?.message ||
+                    "No market records found.";
 
                 resultsTable.innerHTML = `
                     <tr>
@@ -751,27 +795,18 @@ document.addEventListener("DOMContentLoaded", async function () {
                 return;
             }
 
-            // UPDATE DASHBOARD
             updateSummary(marketData);
-
             renderTrendChart(marketData);
             renderCropChart(marketData);
             renderDistrictChart(marketData);
+            renderTable(marketData);
 
-            // UPDATE TABLE
-            resultsTable.innerHTML = marketData.map(item => `
-                <tr>
-                    <td>${formatDate(item.date)}</td>
-                    <td>${cropNames[item.commodity_id] || item.commodity_id || "--"}</td>
-                    <td>${item.market_id ?? "--"}</td>
-                    <td>₹${item.min_price ?? "--"}</td>
-                    <td>₹${item.max_price ?? "--"}</td>
-                    <td>₹${item.modal_price ?? "--"}</td>
-                </tr>
-            `).join("");
+            const elapsed = (
+                (performance.now() - startTime) / 1000
+            ).toFixed(2);
 
             status.textContent =
-                `${marketData.length} market price records loaded successfully. Sample geography data is being displayed.`;
+                `${marketData.length} records loaded in ${elapsed} seconds. Sample geography data is being displayed.`;
 
         } catch (error) {
 
@@ -789,11 +824,14 @@ document.addEventListener("DOMContentLoaded", async function () {
         } finally {
             searchButton.disabled = false;
         }
-
     });
+
+    // LOAD CROPS WITHOUT BLOCKING EVENT REGISTRATION
+    loadCrops();
 
 });
 </script>
+
 
 
 {% endblock %}

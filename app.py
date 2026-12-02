@@ -1162,16 +1162,13 @@ def market():
 
 print("MARKET ROUTE REGISTERED")
 
+
 @app.route("/api/market", methods=["GET", "POST"])
 @required()
 def api_market():
-    print("API MARKET FUNCTION CALLED")
-    print("URL INSIDE FUNCTION:", bool(os.getenv("MARKET_API_URL")))
-    print("KEY INSIDE FUNCTION:", bool(os.getenv("MARKET_API_KEY")))
+
     url = os.getenv("MARKET_API_URL")
     token = os.getenv("MARKET_API_KEY")
-    print("URL FOUND:", bool(url))
-    print("KEY FOUND:", bool(token))
 
     if not url or not token:
         return jsonify(
@@ -1179,7 +1176,6 @@ def api_market():
             message="Market API configuration is missing."
         ), 503
 
-    # Wait for crop and district selection from the frontend
     if request.method == "GET":
         return jsonify(
             verified=False,
@@ -1190,16 +1186,18 @@ def api_market():
 
     try:
         commodity_id = int(data["commodity_id"])
-        state_id = int(data.get("state_id", 29))
+        state_id = int(data.get("state_id", 8))
 
-        district_ids = data["district_id"]
+        district_ids = data.get("district_id", [104])
         if not isinstance(district_ids, list):
             district_ids = [district_ids]
+
         district_ids = [int(x) for x in district_ids]
 
         market_ids = data.get("market_id", [])
         if not isinstance(market_ids, list):
             market_ids = [market_ids]
+
         market_ids = [int(x) for x in market_ids]
 
         from_date = data["from_date"]
@@ -1208,7 +1206,7 @@ def api_market():
     except (KeyError, TypeError, ValueError):
         return jsonify(
             verified=False,
-            message="Please provide valid commodity, district and date details."
+            message="Please provide valid crop and date details."
         ), 400
 
     payload = {
@@ -1219,7 +1217,8 @@ def api_market():
         "from_date": from_date,
         "to_date": to_date
     }
-    print("CEDA REQUEST PAYLOAD:", payload)
+
+    print("CEDA REQUEST:", payload)
 
     try:
         response = requests.post(
@@ -1229,23 +1228,50 @@ def api_market():
                 "Content-Type": "application/json"
             },
             json=payload,
-            timeout=20
+            timeout=60
         )
+
+        print("CEDA STATUS:", response.status_code)
 
         response.raise_for_status()
 
+        result = response.json()
+
+        print("CEDA RESPONSE RECEIVED")
+
         return jsonify(
             verified=True,
-            data=response.json()
+            data=result
         )
 
-    except requests.RequestException:
+    except requests.Timeout:
+        print("CEDA ERROR: Request timed out")
+
         return jsonify(
             verified=False,
-            message="Could not retrieve market prices from CEDA."
+            message="Market server is taking too long. Please try again."
+        ), 504
+
+    except requests.HTTPError as e:
+        print("CEDA HTTP ERROR:", repr(e))
+        print("CEDA RESPONSE:", response.text[:1000])
+
+        return jsonify(
+            verified=False,
+            message=f"CEDA server returned HTTP {response.status_code}."
         ), 502
 
-    except ValueError:
+    except requests.RequestException as e:
+        print("CEDA CONNECTION ERROR:", repr(e))
+
+        return jsonify(
+            verified=False,
+            message="Unable to connect to the CEDA market server."
+        ), 502
+
+    except ValueError as e:
+        print("CEDA JSON ERROR:", repr(e))
+
         return jsonify(
             verified=False,
             message="CEDA returned an invalid response."
@@ -1519,33 +1545,67 @@ with app.app_context():
 
 
 
+
 @app.route("/api/commodities")
 @required()
 def api_commodities():
+
+    import json
+    import os
+
+    cache_file = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "commodities_cache.json"
+    )
+
+    # 1. Try cached crop list first
+    try:
+        if os.path.exists(cache_file):
+            with open(cache_file, "r", encoding="utf-8") as f:
+                cached_data = json.load(f)
+
+            if cached_data:
+                return jsonify(
+                    success=True,
+                    data=cached_data,
+                    cached=True
+                )
+
+    except (OSError, ValueError) as e:
+        print("COMMODITY CACHE ERROR:", repr(e))
+
+    # 2. Fetch from CEDA
     try:
         response = requests.get(
             "https://agmarknet.ceda.ashoka.edu.in/api/commodities",
-            timeout=15
+            timeout=10
         )
 
         response.raise_for_status()
-        print("CEDA STATUS:", response.status_code)
-        print("CEDA RAW RESPONSE:", response.text)
+        result = response.json()
+
+        if not isinstance(result, dict) or not isinstance(result.get("data"), list):
+            raise ValueError("Unexpected commodity response format")
+
+        # 3. Save successful response
+        with open(cache_file, "w", encoding="utf-8") as f:
+            json.dump(result, f)
+
+        print("COMMODITIES FETCHED AND CACHED")
 
         return jsonify(
             success=True,
-            data=response.json()
+            data=result,
+            cached=False
         )
 
-    except requests.RequestException as e:
-        print("COMMODITY API ERROR:", e)
+    except (requests.RequestException, ValueError, OSError) as e:
+        print("COMMODITY API ERROR:", repr(e))
 
         return jsonify(
             success=False,
-            message="Unable to load crop list."
+            message="Unable to load crop list. Please try again."
         ), 502
 
-
 if __name__ == "__main__":
-    app.run(debug=False)
-
+    app.run(host="127.0.0.1", port=5000, debug=True)
